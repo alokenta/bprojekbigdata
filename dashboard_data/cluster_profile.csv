@@ -1,0 +1,6 @@
+relax_cluster,total_tracks,avg_energy,avg_valence,avg_acousticness,avg_instrumentalness,avg_loudness,avg_tempo,avg_popularity,relax_score,cluster_label
+0,297928,0.811,0.34,0.065,0.043,-5.677,134.877,22.12,-4.991,Intens & Gelap
+1,117288,0.168,0.204,0.885,0.783,-21.287,104.459,16.89,7.56,Menenangkan (Relaksasi)
+2,323921,0.749,0.754,0.228,0.035,-6.505,118.316,20.12,-2.612,Ceria & Energik
+3,205503,0.767,0.362,0.083,0.793,-8.215,127.897,13.47,-1.608,Instrumental Intens
+4,216307,0.377,0.401,0.692,0.064,-10.923,112.171,18.48,1.65,Sendu & Pelan

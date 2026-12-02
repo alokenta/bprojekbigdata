@@ -1,0 +1,9 @@
+decade,total_tracks,relax_cluster_tracks,relax_rule_tracks,pct_relax_cluster,pct_relax_rule,cukup_sampel
+1950,3,0,0,0.0,0.0,False
+1960,132,0,7,0.0,5.3,False
+1970,782,11,24,1.41,3.07,False
+1980,1087,3,12,0.28,1.1,False
+1990,2074,5,25,0.24,1.21,False
+2000,439875,44800,39654,10.18,9.01,True
+2010,519569,49224,39626,9.47,7.63,True
+2020,197425,23245,17810,11.77,9.02,True

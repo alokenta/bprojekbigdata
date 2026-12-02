@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spotify Relaxation Analytics — Big Data Project</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .card {
+            background-color: #181818;
+            border: 1px solid #282828;
+            border-radius: 14px;
+        }
+
+        .card:hover {
+            border-color: #3e3e3e;
+        }
+
+        .spotify-green {
+            color: #1DB954;
+        }
+
+        .bg-spotify-green {
+            background-color: #1DB954;
+        }
+
+        /* Animasi Glow Tombol Utama Tengah */
+        @keyframes pulseGlow {
+
+            0%,
+            100% {
+                box-shadow: 0 0 25px rgba(29, 185, 84, 0.35);
+            }
+
+            50% {
+                box-shadow: 0 0 50px rgba(29, 185, 84, 0.75);
+            }
+        }
+
+        .center-hub-btn {
+            animation: pulseGlow 2.8s infinite ease-in-out;
+            transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .center-hub-btn:hover {
+            transform: scale(1.07);
+        }
+
+        /* Item Orbit Mengelilingi Bulatan Tengah */
+        .orbit-item {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 96px;
+            height: 96px;
+            margin-top: -48px;
+            margin-left: -48px;
+            border-radius: 9999px;
+            background-color: #1e1e1e;
+            border: 2px solid #333333;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(0px, 0px) scale(0.3);
+            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
+            z-index: 10;
+        }
+
+        .orbit-item:hover {
+            background-color: #1DB954;
+            color: #000000;
+            border-color: #1DB954;
+            box-shadow: 0 0 28px rgba(29, 185, 84, 0.8);
+            z-index: 20;
+        }
+
+        /* Posisi 4 Bulatan Mengelilingi Pusat (Atas, Kanan, Bawah, Kiri) */
+        .orbit-open .orbit-item:nth-child(1) {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(0px, -175px) scale(1);
+        }
+
+        .orbit-open .orbit-item:nth-child(2) {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(175px, 0px) scale(1);
+        }
+
+        .orbit-open .orbit-item:nth-child(3) {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(0px, 175px) scale(1);
+        }
+
+        .orbit-open .orbit-item:nth-child(4) {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-175px, 0px) scale(1);
+        }
+
+        /* Responsif untuk layar HP kecil agar tidak terpotong */
+        @media (max-width: 480px) {
+            .orbit-open .orbit-item:nth-child(1) {
+                transform: translate(0px, -135px) scale(0.9);
+            }
+
+            .orbit-open .orbit-item:nth-child(2) {
+                transform: translate(135px, 0px) scale(0.9);
+            }
+
+            .orbit-open .orbit-item:nth-child(3) {
+                transform: translate(0px, 135px) scale(0.9);
+            }
+
+            .orbit-open .orbit-item:nth-child(4) {
+                transform: translate(-135px, 0px) scale(0.9);
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #121212;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== 1. CENTER RADIAL HUB OVERLAY ==================== -->
+    <div id="radial-overlay"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-[#121212]/95 backdrop-blur-md transition-opacity duration-400">
+        <div id="orbit-container" class="relative flex items-center justify-center">
+
+            <!-- 4 Bulatan Menu Mengelilingi Bulatan Tengah -->
+            <div>
+                <button onclick="openTab('tab-overview')" class="orbit-item">
+                    <span class="text-2xl">📊</span>
+                    <span class="text-[11px] font-bold tracking-tight text-center leading-tight px-2">Tren
+                        &<br>Distribusi</span>
+                </button>
+
+                <button onclick="openTab('tab-cluster')" class="orbit-item">
+                    <span class="text-2xl">🧠</span>
+                    <span
+                        class="text-[11px] font-bold tracking-tight text-center leading-tight px-2">Evaluasi<br>K-Means</span>
+                </button>
+
+                <button onclick="openTab('tab-relax')" class="orbit-item">
+                    <span class="text-2xl">🧘</span>
+                    <span
+                        class="text-[11px] font-bold tracking-tight text-center leading-tight px-2">Analisis<br>Relaksasi</span>
+                </button>
+
+                <button onclick="openTab('tab-rec')" class="orbit-item">
+                    <span class="text-2xl">🎵</span>
+                    <span
+                        class="text-[11px] font-bold tracking-tight text-center leading-tight px-2">Rekomendasi<br>Lagu</span>
+                </button>
+            </div>
+
+            <!-- Bulatan Utama di Tengah Layar -->
+            <button id="hub-main-btn" onclick="toggleOrbit()"
+                class="center-hub-btn relative z-30 w-36 h-36 rounded-full bg-spotify-green text-black flex flex-col items-center justify-center gap-1 cursor-pointer focus:outline-none">
+                <svg id="hub-icon" class="w-12 h-12 transition-transform duration-300" fill="currentColor"
+                    viewBox="0 0 24 24">
+                    <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+                </svg>
+                <span id="hub-text" class="text-xs font-extrabold tracking-widest uppercase">Explore</span>
+            </button>
+
+        </div>
+    </div>
+
+    <!-- ==================== 2. MAIN DASHBOARD CONTENT ==================== -->
+    <main id="dashboard-main" class="hidden max-w-7xl w-full mx-auto px-6 py-8 flex-1 space-y-6">
+
+        <!-- Header & Tombol Panggil Ulang Menu Tengah -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#282828] pb-4">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">Spotify Relaxation <span class="spotify-green">Big
+                        Data</span></h1>
+                <p id="active-tab-subtitle" class="text-xs text-gray-400 mt-0.5">Menampilkan: 1. Tren & Distribusi</p>
+            </div>
+
+            <button onclick="showRadialHub()"
+                class="self-start sm:self-auto flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-spotify-green text-black font-bold text-sm hover:scale-105 transition-transform shadow-lg shadow-[#1DB954]/20 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-black animate-ping"></span>
+                <span>Menu Navigasi Tab</span>
+            </button>
+        </div>
+
+        <!-- KPI Cards -->
+        <section id="kpi-section" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5">
+                <p class="text-xs text-gray-400 uppercase tracking-wider">Data Mentah (Raw)</p>
+                <p id="kpi-raw" class="text-2xl font-bold mt-1">-</p>
+                <p class="text-xs text-gray-500 mt-1">Total baris sebelum cleaning</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-xs text-gray-400 uppercase tracking-wider">Data Bersih (Clean)</p>
+                <p id="kpi-clean" class="text-2xl font-bold mt-1 spotify-green">-</p>
+                <p id="kpi-pct" class="text-xs text-gray-400 mt-1">-</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-xs text-gray-400 uppercase tracking-wider">Model K-Means</p>
+                <p id="kpi-k" class="text-2xl font-bold mt-1">-</p>
+                <p id="kpi-iter" class="text-xs text-gray-400 mt-1">-</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-xs text-gray-400 uppercase tracking-wider">Jaccard (Cluster vs Rule)</p>
+                <p id="kpi-jaccard" class="text-2xl font-bold mt-1">-</p>
+                <p id="kpi-label" class="text-xs text-gray-400 mt-1">-</p>
+            </div>
+        </section>
+
+        <!-- TAB 1: TREN & DISTRIBUSI -->
+        <section id="tab-overview" class="tab-content space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="card p-5">
+                    <h2 class="font-semibold mb-3">Tren Rata-Rata Fitur Audio per Dekade</h2>
+                    <div id="chart-trend-audio" class="h-80"></div>
+                </div>
+                <div class="card p-5">
+                    <h2 class="font-semibold mb-3">Jumlah Lagu per Dekade</h2>
+                    <div id="chart-trend-count" class="h-80"></div>
+                </div>
+            </div>
+
+            <div class="card p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-semibold">Sebaran Sampel Lagu: Energy vs Acousticness</h2>
+                        <p class="text-xs text-gray-400">Menampilkan sampel acak lagu berdasarkan hasil cluster K-Means
+                        </p>
+                    </div>
+                    <select id="filter-scatter-cluster" onchange="renderScatter()"
+                        class="bg-[#242424] border border-[#383838] rounded-lg px-3 py-2 text-sm">
+                        <option value="ALL">Semua Cluster</option>
+                    </select>
+                </div>
+                <div id="chart-scatter" class="h-96"></div>
+            </div>
+        </section>
+
+        <!-- TAB 2: EVALUASI K-MEANS -->
+        <section id="tab-cluster" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="card p-5">
+                    <h2 class="font-semibold mb-3">Silhouette Score (K = 2..8)</h2>
+                    <div id="chart-silhouette" class="h-72"></div>
+                </div>
+                <div class="card p-5 lg:col-span-2">
+                    <h2 class="font-semibold mb-3">Komposisi Cluster vs Mood Bawaan Dataset (%)</h2>
+                    <div id="chart-heatmap" class="h-72"></div>
+                </div>
+            </div>
+
+            <div class="card p-5 overflow-x-auto">
+                <h2 class="font-semibold mb-3">Profil Rata-Rata Fitur Setiap Cluster (Diurutkan berdasarkan Relax Score)
+                </h2>
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-400 uppercase border-b border-[#282828]">
+                        <tr>
+                            <th class="py-3 px-3">Cluster</th>
+                            <th class="py-3 px-3">Label Arketipe</th>
+                            <th class="py-3 px-3">Jumlah Lagu</th>
+                            <th class="py-3 px-3">Relax Score</th>
+                            <th class="py-3 px-3">Energy</th>
+                            <th class="py-3 px-3">Valence</th>
+                            <th class="py-3 px-3">Acoustic</th>
+                            <th class="py-3 px-3">Instrum.</th>
+                            <th class="py-3 px-3">Loudness</th>
+                            <th class="py-3 px-3">Tempo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-cluster-profile" class="divide-y divide-[#282828]"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: ANALISIS RELAKSASI -->
+        <section id="tab-relax" class="tab-content hidden space-y-6">
+            <div class="card p-5">
+                <h2 class="font-semibold mb-1">Proporsi Lagu Relaksasi per Dekade (%)</h2>
+                <p class="text-xs text-gray-400 mb-3">Hanya menampilkan dekade yang memenuhi batas minimum sampel</p>
+                <div id="chart-relax-decade" class="h-80"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="card p-5">
+                    <h2 class="font-semibold mb-3">Top 10 Genre (L1) Penyumbang Lagu Relaksasi</h2>
+                    <div id="chart-relax-genre" class="h-80"></div>
+                </div>
+                <div class="card p-5">
+                    <h2 class="font-semibold mb-3">Top 15 Artis dengan Lagu Relaksasi Terbanyak</h2>
+                    <div id="chart-relax-artist" class="h-80"></div>
+                </div>
+            </div>
+
+            <div class="card p-5 overflow-x-auto">
+                <h2 class="font-semibold mb-3">Top 15 Subgenre (L2) Paling Identik dengan Relaksasi (Min. 500 Lagu)</h2>
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-400 uppercase border-b border-[#282828]">
+                        <tr>
+                            <th class="py-3 px-3">Genre (L1)</th>
+                            <th class="py-3 px-3">Subgenre (L2)</th>
+                            <th class="py-3 px-3">Total Lagu</th>
+                            <th class="py-3 px-3">Lagu Relaksasi (Cluster)</th>
+                            <th class="py-3 px-3">% Cluster</th>
+                            <th class="py-3 px-3">% Rule-Based</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-subgenre" class="divide-y divide-[#282828]"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 4: REKOMENDASI LAGU -->
+        <section id="tab-rec" class="tab-content hidden space-y-6">
+            <div class="card p-5 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-semibold text-lg">🎵 Eksplorasi & Rekomendasi Lagu Relaksasi</h2>
+                        <p class="text-xs text-gray-400">Menampilkan lagu yang lolos kriteria <b>Cluster Relaksasi DAN
+                                Aturan (Rule-Based)</b></p>
+                    </div>
+                    <span id="rec-count" class="text-sm spotify-green font-semibold">0 lagu ditemukan</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Cari Judul / Artis</label>
+                        <input type="text" id="rec-search" oninput="filterRecommendations()"
+                            placeholder="Ketik judul atau artis..."
+                            class="w-full bg-[#242424] border border-[#383838] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#1DB954]" />
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Genre Utama (L1)</label>
+                        <select id="rec-genre" onchange="filterRecommendations()"
+                            class="w-full bg-[#242424] border border-[#383838] rounded-lg px-3 py-2 text-sm">
+                            <option value="ALL">Semua Genre</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Maksimal Energy: <span id="val-energy"
+                                class="text-white font-semibold">0.40</span></label>
+                        <input type="range" id="rec-energy" min="0" max="0.40" step="0.01" value="0.40"
+                            oninput="filterRecommendations()" class="w-full accent-[#1DB954]" />
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Minimal Acousticness: <span id="val-acoustic"
+                                class="text-white font-semibold">0.50</span></label>
+                        <input type="range" id="rec-acoustic" min="0.50" max="1.0" step="0.01" value="0.50"
+                            oninput="filterRecommendations()" class="w-full accent-[#1DB954]" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-5 overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-400 uppercase border-b border-[#282828]">
+                        <tr>
+                            <th class="py-3 px-3">Judul Lagu</th>
+                            <th class="py-3 px-3">Artis</th>
+                            <th class="py-3 px-3">Tahun</th>
+                            <th class="py-3 px-3">Genre</th>
+                            <th class="py-3 px-3">Popularitas</th>
+                            <th class="py-3 px-3">Energy</th>
+                            <th class="py-3 px-3">Acoustic</th>
+                            <th class="py-3 px-3">Tempo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-rec" class="divide-y divide-[#282828]"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const DATA_DIR = 'dashboard_data';
+        let DB = {};
+        let isOrbitOpen = false;
+        let hasEnteredDashboard = false;
+        let renderedTabs = { 'tab-overview': true };
+
+        const tabNames = {
+            'tab-overview': '1. Tren & Distribusi',
+            'tab-cluster': '2. Evaluasi K-Means',
+            'tab-relax': '3. Analisis Relaksasi',
+            'tab-rec': '4. Rekomendasi Lagu'
+        };
+
+        const plotLayoutBase = {
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: { color: '#d1d5db', size: 12 },
+            margin: { t: 20, r: 20, b: 45, l: 50 },
+            xaxis: { gridcolor: '#282828', zerolinecolor: '#282828' },
+            yaxis: { gridcolor: '#282828', zerolinecolor: '#282828' }
+        };
+
+        // ==================== KONTROL ORBIT TENGAH LAYAR ====================
+        function toggleOrbit() {
+            const container = document.getElementById('orbit-container');
+            const hubText = document.getElementById('hub-text');
+
+            if (!isOrbitOpen) {
+                isOrbitOpen = true;
+                container.classList.add('orbit-open');
+                hubText.textContent = hasEnteredDashboard ? 'Tutup' : 'Pilih Tab';
+            } else {
+                if (hasEnteredDashboard) {
+                    hideRadialHub();
+                } else {
+                    isOrbitOpen = false;
+                    container.classList.remove('orbit-open');
+                    hubText.textContent = 'Explore';
+                }
+            }
+        }
+
+        function openTab(tabId) {
+            hasEnteredDashboard = true;
+
+            // Tampilkan konten dashboard & sembunyikan semua tab lain
+            document.getElementById('dashboard-main').classList.remove('hidden');
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+
+            // Update teks subtitle
+            document.getElementById('active-tab-subtitle').textContent = `Menampilkan: ${tabNames[tabId]}`;
+
+            // Tutup radial overlay
+            hideRadialHub();
+
+            // Render grafik khusus tab yang baru dibuka (menghindari bug grafik kosong saat hidden)
+            if (!renderedTabs[tabId]) {
+                if (tabId === 'tab-cluster') renderClusterEval();
+                if (tabId === 'tab-relax') renderRelaxAnalysis();
+                renderedTabs[tabId] = true;
+            }
+
+            // Resize grafik Plotly agar pas dengan layar
+            window.dispatchEvent(new Event('resize'));
+        }
+
+        function showRadialHub() {
+            const overlay = document.getElementById('radial-overlay');
+            const container = document.getElementById('orbit-container');
+            const hubText = document.getElementById('hub-text');
+
+            overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            isOrbitOpen = true;
+            hubText.textContent = 'Tutup';
+
+            setTimeout(() => {
+                container.classList.add('orbit-open');
+            }, 30);
+        }
+
+        function hideRadialHub() {
+            const overlay = document.getElementById('radial-overlay');
+            const container = document.getElementById('orbit-container');
+
+            isOrbitOpen = false;
+            container.classList.remove('orbit-open');
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+            }, 350);
+        }
+
+        // ==================== LOAD DATA DI LATAR BELAKANG ====================
+        function loadCSV(filename) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(`${DATA_DIR}/${filename}`, {
+                    download: true,
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: res => resolve(res.data),
+                    error: err => reject(err)
+                });
+            });
+        }
+
+        async function preloadData() {
+            try {
+                const metaRes = await fetch(`${DATA_DIR}/meta.json`);
+                DB.meta = await metaRes.json();
+
+                const files = [
+                    'trend_decade.csv', 'relax_decade.csv', 'genre_relax.csv',
+                    'subgenre_relax.csv', 'artists_relax.csv', 'cluster_profile.csv',
+                    'silhouette.csv', 'cluster_vs_bawaan.csv', 'relax_top_tracks.csv', 'tracks_sample.csv'
+                ];
+
+                const results = await Promise.all(files.map(loadCSV));
+                files.forEach((f, idx) => DB[f.replace('.csv', '')] = results[idx]);
+
+                renderKPI();
+                renderOverview();
+                initRecommendations();
+            } catch (e) {
+                console.error('Gagal memuat data:', e);
+                alert('Gagal memuat folder dashboard_data/. Pastikan dijalankan via local server (misal: python -m http.server 8000).');
+            }
+        }
+
+        function renderKPI() {
+            const m = DB.meta;
+            document.getElementById('kpi-raw').textContent = m.rows_raw.toLocaleString('id-ID');
+            document.getElementById('kpi-clean').textContent = m.rows_clean.toLocaleString('id-ID');
+            document.getElementById('kpi-pct').textContent = `${((m.rows_clean / m.rows_raw) * 100).toFixed(1)}% data dipertahankan`;
+            document.getElementById('kpi-k').textContent = `K = ${m.k} Cluster`;
+            document.getElementById('kpi-iter').textContent = `Konvergen dalam ${m.n_iter} iterasi`;
+            document.getElementById('kpi-jaccard').textContent = m.overlap_jaccard.toFixed(3);
+            document.getElementById('kpi-label').textContent = `Target: ${m.relax_label}`;
+        }
+
+        function renderOverview() {
+            const td = DB.trend_decade;
+            Plotly.newPlot('chart-trend-audio', [
+                { x: td.map(d => d.decade), y: td.map(d => d.avg_energy), name: 'Energy', mode: 'lines+markers', line: { color: '#ef4444' } },
+                { x: td.map(d => d.decade), y: td.map(d => d.avg_valence), name: 'Valence', mode: 'lines+markers', line: { color: '#eab308' } },
+                { x: td.map(d => d.decade), y: td.map(d => d.avg_acousticness), name: 'Acousticness', mode: 'lines+markers', line: { color: '#1DB954' } }
+            ], { ...plotLayoutBase, legend: { orientation: 'h', y: 1.12 } }, { responsive: true });
+
+            Plotly.newPlot('chart-trend-count', [{
+                x: td.map(d => String(d.decade)),
+                y: td.map(d => d.total_tracks),
+                type: 'bar',
+                marker: { color: '#3b82f6' }
+            }], plotLayoutBase, { responsive: true });
+
+            const clusters = [...new Set(DB.tracks_sample.map(d => d.cluster_label))].filter(Boolean);
+            const sel = document.getElementById('filter-scatter-cluster');
+            clusters.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c; opt.textContent = c;
+                sel.appendChild(opt);
+            });
+            renderScatter();
+        }
+
+        function renderScatter() {
+            const chosen = document.getElementById('filter-scatter-cluster').value;
+            const rows = chosen === 'ALL' ? DB.tracks_sample : DB.tracks_sample.filter(d => d.cluster_label === chosen);
+            const groups = {};
+            rows.forEach(r => {
+                if (!groups[r.cluster_label]) groups[r.cluster_label] = [];
+                groups[r.cluster_label].push(r);
+            });
+
+            const traces = Object.keys(groups).map(label => ({
+                x: groups[label].map(d => d.energy),
+                y: groups[label].map(d => d.acousticness),
+                text: groups[label].map(d => `${d.title} - ${d.track_artist}`),
+                name: label,
+                mode: 'markers',
+                type: 'scattergl',
+                marker: { size: 5, opacity: 0.65 }
+            }));
+
+            Plotly.newPlot('chart-scatter', traces, {
+                ...plotLayoutBase,
+                xaxis: { ...plotLayoutBase.xaxis, title: 'Energy' },
+                yaxis: { ...plotLayoutBase.yaxis, title: 'Acousticness' },
+                legend: { orientation: 'h', y: 1.12 }
+            }, { responsive: true });
+        }
+
+        function renderClusterEval() {
+            const sil = DB.silhouette;
+            Plotly.newPlot('chart-silhouette', [{
+                x: sil.map(d => d.k),
+                y: sil.map(d => d.silhouette),
+                mode: 'lines+markers',
+                line: { color: '#1DB954', width: 3 },
+                marker: { size: 8 }
+            }], {
+                ...plotLayoutBase,
+                xaxis: { ...plotLayoutBase.xaxis, title: 'Jumlah Cluster (K)', dtick: 1 },
+                yaxis: { ...plotLayoutBase.yaxis, title: 'Silhouette Score' }
+            }, { responsive: true });
+
+            const cmp = DB.cluster_vs_bawaan;
+            const yLabels = cmp.map(r => r.cluster_label);
+            const xLabels = Object.keys(cmp[0]).filter(k => k !== 'cluster_label');
+            const zMatrix = cmp.map(r => xLabels.map(col => r[col]));
+
+            Plotly.newPlot('chart-heatmap', [{
+                z: zMatrix, x: xLabels, y: yLabels,
+                type: 'heatmap', colorscale: 'Greens'
+            }], {
+                ...plotLayoutBase,
+                margin: { t: 20, r: 20, b: 60, l: 20 },
+                yaxis: { ...plotLayoutBase.yaxis, automargin: true }
+            }, { responsive: true });
+
+            const prof = [...DB.cluster_profile].sort((a, b) => b.relax_score - a.relax_score);
+            document.getElementById('table-cluster-profile').innerHTML = prof.map(r => `
+                <tr class="${r.cluster_label === DB.meta.relax_label ? 'bg-[#1DB954]/10 font-semibold' : ''}">
+                  <td class="py-2.5 px-3">C${r.relax_cluster}</td>
+                  <td class="py-2.5 px-3">${r.cluster_label}</td>
+                  <td class="py-2.5 px-3">${Number(r.total_tracks).toLocaleString('id-ID')}</td>
+                  <td class="py-2.5 px-3 spotify-green">${r.relax_score}</td>
+                  <td class="py-2.5 px-3">${r.avg_energy}</td>
+                  <td class="py-2.5 px-3">${r.avg_valence}</td>
+                  <td class="py-2.5 px-3">${r.avg_acousticness}</td>
+                  <td class="py-2.5 px-3">${r.avg_instrumentalness}</td>
+                  <td class="py-2.5 px-3">${r.avg_loudness} dB</td>
+                  <td class="py-2.5 px-3">${r.avg_tempo}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderRelaxAnalysis() {
+            const rd = DB.relax_decade.filter(d => d.cukup_sampel === true || d.cukup_sampel === 'True');
+            Plotly.newPlot('chart-relax-decade', [
+                { x: rd.map(d => d.decade), y: rd.map(d => d.pct_relax_cluster), name: 'K-Means Cluster (%)', mode: 'lines+markers', line: { color: '#1DB954', width: 3 } },
+                { x: rd.map(d => d.decade), y: rd.map(d => d.pct_relax_rule), name: 'Rule-Based (%)', mode: 'lines+markers', line: { color: '#60a5fa', dash: 'dot', width: 2 } }
+            ], { ...plotLayoutBase, legend: { orientation: 'h', y: 1.12 } }, { responsive: true });
+
+            const topG = DB.genre_relax.slice(0, 10).reverse();
+            Plotly.newPlot('chart-relax-genre', [{
+                x: topG.map(d => d.relax_cluster_tracks),
+                y: topG.map(d => String(d.genre_l1)),
+                type: 'bar',
+                orientation: 'h',
+                marker: { color: '#1DB954' }
+            }], {
+                ...plotLayoutBase,
+                margin: { t: 10, r: 20, b: 40, l: 20 },
+                yaxis: { ...plotLayoutBase.yaxis, type: 'category', automargin: true }
+            }, { responsive: true });
+
+            const topA = DB.artists_relax.slice(0, 15).reverse();
+            Plotly.newPlot('chart-relax-artist', [{
+                x: topA.map(d => d.relax_tracks),
+                y: topA.map(d => String(d.track_artist)),
+                type: 'bar',
+                orientation: 'h',
+                marker: { color: '#f59e0b' }
+            }], {
+                ...plotLayoutBase,
+                margin: { t: 10, r: 20, b: 40, l: 20 },
+                yaxis: { ...plotLayoutBase.yaxis, type: 'category', automargin: true }
+            }, { responsive: true });
+
+            const sub = DB.subgenre_relax
+                .filter(d => d.total_tracks >= 500)
+                .sort((a, b) => b.pct_relax_cluster - a.pct_relax_cluster)
+                .slice(0, 15);
+
+            document.getElementById('table-subgenre').innerHTML = sub.map(r => `
+                <tr>
+                  <td class="py-2.5 px-3">${r.genre_l1}</td>
+                  <td class="py-2.5 px-3 font-medium">${r.genre_l2}</td>
+                  <td class="py-2.5 px-3">${Number(r.total_tracks).toLocaleString('id-ID')}</td>
+                  <td class="py-2.5 px-3">${Number(r.relax_cluster_tracks).toLocaleString('id-ID')}</td>
+                  <td class="py-2.5 px-3 spotify-green font-semibold">${r.pct_relax_cluster}%</td>
+                  <td class="py-2.5 px-3">${r.pct_relax_rule}%</td>
+                </tr>
+            `).join('');
+        }
+
+        function initRecommendations() {
+            const genres = [...new Set(DB.relax_top_tracks.map(d => d.genre_l1))].filter(Boolean).sort();
+            const sel = document.getElementById('rec-genre');
+            genres.forEach(g => {
+                const opt = document.createElement('option');
+                opt.value = g; opt.textContent = g;
+                sel.appendChild(opt);
+            });
+            filterRecommendations();
+        }
+
+        function filterRecommendations() {
+            const q = document.getElementById('rec-search').value.trim().toLowerCase();
+            const genre = document.getElementById('rec-genre').value;
+            const maxE = parseFloat(document.getElementById('rec-energy').value);
+            const minA = parseFloat(document.getElementById('rec-acoustic').value);
+
+            document.getElementById('val-energy').textContent = maxE.toFixed(2);
+            document.getElementById('val-acoustic').textContent = minA.toFixed(2);
+
+            const filtered = DB.relax_top_tracks.filter(r => {
+                if (r.energy > maxE || r.acousticness < minA) return false;
+                if (genre !== 'ALL' && r.genre_l1 !== genre) return false;
+                if (q && !String(r.title).toLowerCase().includes(q) && !String(r.track_artist).toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            document.getElementById('rec-count').textContent = `${filtered.length.toLocaleString('id-ID')} lagu ditemukan`;
+
+            document.getElementById('table-rec').innerHTML = filtered.slice(0, 50).map(r => `
+                <tr class="hover:bg-[#242424] transition">
+                  <td class="py-2.5 px-3 font-medium text-white">${r.title}</td>
+                  <td class="py-2.5 px-3 text-gray-300">${r.track_artist}</td>
+                  <td class="py-2.5 px-3 text-gray-400">${r.release_year}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-[#282828] text-xs">${r.genre_l1}</span></td>
+                  <td class="py-2.5 px-3">
+                    <div class="flex items-center gap-2">
+                      <div class="w-16 bg-[#282828] h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-spotify-green h-full" style="width: ${r.track_popularity}%"></div>
+                      </div>
+                      <span class="text-xs">${r.track_popularity}</span>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-3">${Number(r.energy).toFixed(2)}</td>
+                  <td class="py-2.5 px-3">${Number(r.acousticness).toFixed(2)}</td>
+                  <td class="py-2.5 px-3">${Math.round(r.tempo)} BPM</td>
+                </tr>
+            `).join('');
+        }
+
+        preloadData();
+    </script>
+</body>
+
+</html>

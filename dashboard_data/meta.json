@@ -1,0 +1,26 @@
+{
+  "rows_raw": 1182354,
+  "rows_clean": 1160947,
+  "k": 5,
+  "seed": 42,
+  "features": [
+    "energy",
+    "valence",
+    "acousticness",
+    "instrumentalness",
+    "loudness",
+    "tempo"
+  ],
+  "relax_label": "Menenangkan (Relaksasi)",
+  "rule": {
+    "energy_max": 0.4,
+    "tempo_max": 110,
+    "acousticness_min": 0.5,
+    "loudness_max": -10.0,
+    "speechiness_max": 0.33
+  },
+  "overlap_jaccard": 0.3983,
+  "min_tracks_trend": 5000,
+  "n_iter": 50,
+  "source_file": "parquet_cache"
+}
